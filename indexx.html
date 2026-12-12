@@ -1,0 +1,1764 @@
+<!DOCTYPE html>
+<html lang="th" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบสารสนเทศเฝ้าระวังทางระบาดวิทยา | Epidemiological Surveillance Dashboard</title>
+
+  <!-- Google Fonts: Prompt & Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Sarabun', 'Prompt', 'sans-serif'],
+            display: ['Prompt', 'Sarabun', 'sans-serif'],
+          },
+          colors: {
+            darkbg: '#090d16',
+            darkcard: '#111827',
+            darkborder: '#1f2937',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Leaflet CSS & JS (Interactive Map) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- Chart.js (Charts & Graphs) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- SheetJS (Excel/CSV Import & Export) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Sarabun', 'Prompt', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    h1, h2, h3, h4, .font-display {
+      font-family: 'Prompt', 'Sarabun', sans-serif;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+    /* Leaflet dark mode tile adjustment */
+    .dark .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
+    }
+    .leaflet-container {
+      z-index: 10;
+      font-family: 'Sarabun', sans-serif;
+    }
+    @keyframes pulse-ring {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      70% { transform: scale(1.6); opacity: 0; }
+      100% { transform: scale(1.6); opacity: 0; }
+    }
+    .live-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: #10b981;
+      animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 dark:bg-darkbg dark:text-slate-100 min-h-screen antialiased selection:bg-teal-500 selection:text-white">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Hidden File Input for Excel/CSV Import -->
+  <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+
+  <!-- Main Wrapper -->
+  <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5">
+
+    <!-- ==================== 1. HEADER SECTION ==================== -->
+    <header class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-sm transition-colors">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        
+        <!-- Left: Logo & Title -->
+        <div class="flex items-start sm:items-center gap-3.5 sm:gap-4">
+          <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/60 flex items-center justify-center shrink-0 shadow-inner">
+            <i data-lucide="activity" class="w-6 h-6 sm:w-7 sm:h-7 text-teal-600 dark:text-teal-400"></i>
+          </div>
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
+                ระบบสารสนเทศเฝ้าระวังทางระบาดวิทยา
+              </h1>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/70">
+                <span class="relative w-2 h-2 rounded-full bg-emerald-500 live-dot"></span>
+                Live Surveillance
+              </span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/60">
+                🚀 v3.1.0
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Epidemiological Surveillance & Outbreak Trend Dashboard (77 Provinces of Thailand)
+            </p>
+            <div class="pt-0.5 flex flex-wrap items-center gap-2">
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-lg bg-amber-50/90 text-amber-800 border border-amber-200/80 dark:bg-slate-800/90 dark:text-amber-300 dark:border-slate-700">
+                <span>🔥</span> ผู้จัดทำ: <strong class="text-rose-700 dark:text-amber-200 font-semibold">ประภัสสร พันธ์คำ</strong>
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-lg bg-slate-100/90 text-slate-600 border border-slate-200/80 dark:bg-slate-800/60 dark:text-slate-400 dark:border-slate-700/70">
+                กรมควบคุมโรค & เครือข่ายเฝ้าระวังโรคติดต่อระดับจังหวัด
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Action Toolbar -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Theme Toggle -->
+          <button id="themeToggleBtn" onclick="toggleTheme()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-amber-300 dark:border-slate-700 transition cursor-pointer shadow-xs">
+            <i id="themeIcon" data-lucide="moon" class="w-4 h-4"></i>
+            <span id="themeText">โหมดมืด</span>
+          </button>
+
+          <!-- Import Excel -->
+          <button onclick="document.getElementById('excelFileInput').click()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm shadow-emerald-500/20 transition cursor-pointer">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            <span>นำเข้าไฟล์ confirmed-cases.xlsx</span>
+          </button>
+
+          <!-- Export CSV -->
+          <button onclick="exportToCSV()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4 text-teal-600 dark:text-teal-400"></i>
+            <span>ส่งออก CSV</span>
+          </button>
+
+          <!-- Guide Modal -->
+          <button onclick="openModal('guideModal')" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition cursor-pointer">
+            <i data-lucide="book-open" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>
+            <span>คู่มือการใช้งาน</span>
+          </button>
+
+          <!-- Changelog Modal -->
+          <button onclick="openModal('changelogModal')" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-300 dark:border-indigo-800/60 transition cursor-pointer">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span>อัปเดตเวอร์ชัน</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== 2. NAVIGATION TABS & ADD PATIENT ==================== -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <!-- Tabs -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto bg-white dark:bg-darkcard p-1.5 rounded-2xl border border-slate-200/80 dark:border-darkborder shadow-xs">
+        <button onclick="switchTab('overview')" id="tab-overview" class="nav-tab active inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer bg-sky-50 text-sky-700 dark:bg-teal-950/80 dark:text-teal-300 border border-sky-200/80 dark:border-teal-800/70">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+          <span>ภาพรวมสถิติ</span>
+        </button>
+        <button onclick="switchTab('map')" id="tab-map" class="nav-tab inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70">
+          <i data-lucide="map" class="w-4 h-4"></i>
+          <span>แผนที่ประเทศไทย (77 จังหวัด)</span>
+        </button>
+        <button onclick="switchTab('charts')" id="tab-charts" class="nav-tab inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>กราฟวิเคราะห์</span>
+        </button>
+        <button onclick="switchTab('patients')" id="tab-patients" class="nav-tab inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70">
+          <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+          <span>รายชื่อคนไข้รายวัน</span>
+          <span id="patientCountBadge" class="ml-1 px-1.5 py-0.2 rounded-full text-[11px] bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200">320</span>
+        </button>
+      </nav>
+
+      <!-- Add New Patient Button -->
+      <button onclick="openModal('addPatientModal')" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 shadow-md shadow-indigo-500/25 transition cursor-pointer shrink-0">
+        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+        <span>บันทึกผู้ป่วยใหม่</span>
+      </button>
+    </div>
+
+    <!-- ==================== 3. SURVEILLANCE DATA FILTERS ==================== -->
+    <section class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs space-y-3.5">
+      <!-- Filter Header & Active Chips -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-teal-600 dark:text-teal-400"></i>
+            ตัวกรองข้อมูลเฝ้าระวัง
+          </span>
+          <!-- Active Filter Badges -->
+          <div id="activeFilterBadges" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+          Visual Map & Charts Ready
+        </span>
+      </div>
+
+      <!-- Filter Controls Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+        <!-- Disease Filter -->
+        <div class="space-y-1">
+          <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <i data-lucide="biohazard" class="w-3.5 h-3.5 text-teal-500"></i>
+            โรคที่เฝ้าระวัง
+          </label>
+          <select id="filterDisease" onchange="applyFilters()" class="w-full px-3 py-2.5 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="ALL">ทุกโรคเฝ้าระวัง (4 โรค)</option>
+            <option value="COVID-19">โควิด-19 (COVID-19)</option>
+            <option value="Dengue">ไข้เลือดออก (Dengue)</option>
+            <option value="Influenza">ไข้หวัดใหญ่ (Influenza)</option>
+            <option value="HFMD">โรคมือเท้าปาก (HFMD)</option>
+          </select>
+        </div>
+
+        <!-- Province / Area Filter (All 77 Provinces grouped by Region) -->
+        <div class="space-y-1">
+          <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-rose-500"></i>
+            พื้นที่ / จังหวัด
+          </label>
+          <select id="filterArea" onchange="applyFilters()" class="w-full px-3 py-2.5 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="ALL">ทุกจังหวัด (77 พื้นที่)</option>
+            <optgroup label="เลือกตามภูมิภาค">
+              <option value="REGION:ภาคเหนือ">ทั้งภาคเหนือ (9 จังหวัด)</option>
+              <option value="REGION:ภาคอีสาน">ทั้งภาคอีสาน (20 จังหวัด)</option>
+              <option value="REGION:ภาคกลาง">ทั้งภาคกลาง (26 จังหวัด)</option>
+              <option value="REGION:ภาคตะวันออก">ทั้งภาคตะวันออก (8 จังหวัด)</option>
+              <option value="REGION:ภาคใต้">ทั้งภาคใต้ (14 จังหวัด)</option>
+            </optgroup>
+            <!-- Provinces injected dynamically via JS -->
+          </select>
+        </div>
+
+        <!-- Patient Status Filter -->
+        <div class="space-y-1">
+          <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <i data-lucide="stethoscope" class="w-3.5 h-3.5 text-sky-500"></i>
+            สถานะผู้ป่วย
+          </label>
+          <select id="filterStatus" onchange="applyFilters()" class="w-full px-3 py-2.5 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="ALL">สถานะทั้งหมด</option>
+            <option value="กำลังรักษา">กำลังรักษา (Active)</option>
+            <option value="หายแล้ว">หายแล้ว (Recovered)</option>
+            <option value="เสียชีวิต">เสียชีวิต (Deceased)</option>
+          </select>
+        </div>
+
+        <!-- Timeframe Filter -->
+        <div class="space-y-1">
+          <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-amber-500"></i>
+            ช่วงเวลา
+          </label>
+          <select id="filterDays" onchange="applyFilters()" class="w-full px-3 py-2.5 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <option value="7">7 วันล่าสุด</option>
+            <option value="30">30 วันล่าสุด</option>
+            <option value="90" selected>90 วันล่าสุด (ไตรมาส)</option>
+            <option value="ALL">ทั้งหมด</option>
+          </select>
+        </div>
+
+        <!-- Reset Button -->
+        <div>
+          <button onclick="resetFilters()" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-rose-50/90 hover:bg-rose-100 text-rose-700 border border-rose-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition cursor-pointer">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+            <span>ล้างตัวกรอง</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 4. KPI CARDS (5 CARDS) ==================== -->
+    <section id="kpiSection" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4">
+      <!-- KPI 1: Total Cases -->
+      <div class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs relative overflow-hidden group">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">ผู้ป่วยสะสมทั้งหมด</p>
+            <h3 id="kpiTotalCases" class="text-2xl sm:text-3xl font-bold text-sky-600 dark:text-white mt-1.5 font-display">320</h3>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-sky-500 text-white flex items-center justify-center shadow-sm shadow-sky-500/30">
+            <i data-lucide="users" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-3 space-y-1.5">
+          <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+            <div id="kpiTotalBar" class="h-full bg-sky-500 rounded-full transition-all duration-500" style="width: 75%"></div>
+          </div>
+          <p id="kpiAreaLabel" class="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+            <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+            <span>พื้นที่: ทุกจังหวัด (77 พื้นที่)</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- KPI 2: Attack Rate -->
+      <div class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">อัตราป่วย (Attack Rate)</p>
+            <h3 id="kpiAttackRate" class="text-2xl sm:text-3xl font-bold text-purple-600 dark:text-white mt-1.5 font-display">0.48</h3>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-sm shadow-purple-500/30">
+            <i data-lucide="percent" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-4">
+          <p class="text-xs text-slate-500 dark:text-slate-400">ต่อประชากร 100,000 คน</p>
+        </div>
+      </div>
+
+      <!-- KPI 3: Active Cases -->
+      <div class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">ผู้ป่วยกำลังรักษา</p>
+            <h3 id="kpiActiveCases" class="text-2xl sm:text-3xl font-bold text-amber-500 dark:text-amber-400 mt-1.5 font-display">66</h3>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm shadow-amber-500/30">
+            <i data-lucide="bed" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-4">
+          <p id="kpiActivePercent" class="text-xs text-slate-500 dark:text-slate-400">20.6% ของผู้ป่วยทั้งหมด</p>
+        </div>
+      </div>
+
+      <!-- KPI 4: CFR -->
+      <div class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">อัตราป่วยตาย (CFR)</p>
+            <h3 id="kpiCFR" class="text-2xl sm:text-3xl font-bold text-rose-600 dark:text-rose-400 mt-1.5 font-display">5.63%</h3>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-sm shadow-rose-500/30">
+            <i data-lucide="heart-pulse" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-4">
+          <p id="kpiDeceasedCount" class="text-xs text-slate-500 dark:text-slate-400">เสียชีวิตสะสม 18 ราย</p>
+        </div>
+      </div>
+
+      <!-- KPI 5: Outbreak Status -->
+      <div class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs sm:col-span-2 lg:col-span-1">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400">สถานการณ์ระบาด</p>
+            <div id="kpiStatusBadge" class="mt-2 flex items-center gap-2 text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 font-display">
+              <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+              <span>ปกติ (Normal)</span>
+            </div>
+          </div>
+          <div id="kpiStatusIconBox" class="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm shadow-emerald-500/30">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+          </div>
+        </div>
+        <div class="mt-3.5">
+          <p id="kpiStatusDesc" class="text-xs text-slate-500 dark:text-slate-400">ต่ำกว่าเกณฑ์การระบาด</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. MAIN CONTENT VIEWS ==================== -->
+    
+    <!-- VIEW A: OVERVIEW & MAP + TREND (Shown on 'overview' and 'map' tabs) -->
+    <div id="view-overview-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+      
+      <!-- LEFT / MAIN: SPATIAL DISTRIBUTION MAP -->
+      <div id="mapCardWrapper" class="lg:col-span-7 bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3.5">
+        <div class="space-y-3">
+          <!-- Map Title & Legend -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <span class="text-base">🇹🇭</span>
+                แผนที่การกระจายตัวทางภูมิศาสตร์ของประเทศไทย (77 จังหวัด)
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                คลิกที่จุดจังหวัดบนแผนที่เพื่อดูยอดผู้ป่วยและกรองข้อมูลเฉพาะจังหวัดนั้นทันที
+              </p>
+            </div>
+            <!-- Status Legend -->
+            <div class="flex flex-wrap items-center gap-3 text-xs font-medium bg-slate-50 dark:bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-200/70 dark:border-slate-800">
+              <span class="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> กำลังรักษา
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> หายแล้ว
+              </span>
+              <span class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> เสียชีวิต
+              </span>
+            </div>
+          </div>
+
+          <!-- Region Quick Filter Pills -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="selectRegionOnMap('ALL')" data-region="ALL" class="region-pill active px-2.5 py-1 rounded-lg text-xs font-medium bg-teal-600 text-white shadow-xs transition cursor-pointer">
+              🇹🇭 ทั้งประเทศ (77 จว.)
+            </button>
+            <button onclick="selectRegionOnMap('ภาคเหนือ')" data-region="ภาคเหนือ" class="region-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition cursor-pointer">
+              ⛰️ ภาคเหนือ (9 จว.)
+            </button>
+            <button onclick="selectRegionOnMap('ภาคอีสาน')" data-region="ภาคอีสาน" class="region-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition cursor-pointer">
+              🌾 ภาคอีสาน (20 จว.)
+            </button>
+            <button onclick="selectRegionOnMap('ภาคกลาง')" data-region="ภาคกลาง" class="region-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition cursor-pointer">
+              🏛️ ภาคกลาง (26 จว.)
+            </button>
+            <button onclick="selectRegionOnMap('ภาคตะวันออก')" data-region="ภาคตะวันออก" class="region-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition cursor-pointer">
+              🌊 ภาคตะวันออก (8 จว.)
+            </button>
+            <button onclick="selectRegionOnMap('ภาคใต้')" data-region="ภาคใต้" class="region-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition cursor-pointer">
+              🌴 ภาคใต้ (14 จว.)
+            </button>
+          </div>
+
+          <!-- Leaflet Map Container -->
+          <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
+            <div id="thailandMap" class="w-full h-[360px] sm:h-[420px]"></div>
+          </div>
+        </div>
+
+        <!-- Bottom Selected Area Summary Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 text-xs">
+          <div id="mapSummaryText" class="text-slate-700 dark:text-slate-300 font-medium">
+            📍 พื้นที่ที่เลือก: <strong class="text-slate-900 dark:text-white">ทั้งประเทศ (77 จังหวัด)</strong> — สะสม 320 ราย (<span class="text-amber-600 dark:text-amber-400">กำลังรักษา 66</span> | <span class="text-emerald-600 dark:text-emerald-400">หายแล้ว 236</span> | <span class="text-rose-600 dark:text-rose-400">เสียชีวิต 18</span>)
+          </div>
+          <button onclick="selectRegionOnMap('ALL')" class="self-start sm:self-auto px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-teal-400 font-medium transition cursor-pointer shrink-0">
+            แสดงทุกจังหวัด
+          </button>
+        </div>
+      </div>
+
+      <!-- RIGHT: DAILY OUTBREAK TREND CHART -->
+      <div id="trendCardWrapper" class="lg:col-span-5 bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3.5">
+        <div class="space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="trending-up" class="w-4 h-4 text-sky-600 dark:text-teal-400"></i>
+                เส้นโค้งการระบาดรายวัน (Daily Outbreak Trend)
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                คลิกที่จุดกราฟวันใดก็ได้เพื่อดูรายชื่อคนไข้ของวันนั้นทันที
+              </p>
+            </div>
+            <!-- Daily / Weekly Toggle -->
+            <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 shrink-0">
+              <button id="btnTrendDaily" onclick="setTrendMode('daily')" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white shadow-xs transition cursor-pointer">
+                รายวัน
+              </button>
+              <button id="btnTrendWeekly" onclick="setTrendMode('weekly')" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 transition cursor-pointer">
+                รายสัปดาห์
+              </button>
+            </div>
+          </div>
+
+          <!-- Chart Container -->
+          <div class="relative w-full h-[310px] sm:h-[360px] pt-2">
+            <canvas id="outbreakTrendChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Mini Disease Breakdown Footer -->
+        <div id="diseaseMiniSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW B: ANALYTICS CHARTS TAB -->
+    <div id="view-charts" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Disease Comparison Chart -->
+        <div class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-5 shadow-xs">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-purple-600"></i>
+            สัดส่วนผู้ป่วยแยกตามโรคเฝ้าระวัง (4 โรคหลัก)
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">เปรียบเทียบจำนวนผู้ป่วยสะสมของแต่ละโรคตามเงื่อนไขที่กรอง</p>
+          <div class="h-[320px]">
+            <canvas id="diseaseBarChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Regional Breakdown Chart -->
+        <div class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-5 shadow-xs">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-2">
+            <i data-lucide="bar-chart-2" class="w-4 h-4 text-teal-600"></i>
+            การกระจายตัวผู้ป่วยแยกตามภูมิภาคและสถานะการรักษา
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">แสดงจำนวนผู้ป่วยกำลังรักษา หายแล้ว และเสียชีวิต รายภูมิภาค</p>
+          <div class="h-[320px]">
+            <canvas id="regionStackedChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top 10 Provinces Leaderboard -->
+      <div class="bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-5 shadow-xs">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+          <i data-lucide="award" class="w-4 h-4 text-amber-500"></i>
+          10 อันดับจังหวัดที่มีรายงานผู้ป่วยสูงสุด (Top 10 Provinces)
+        </h3>
+        <div id="topProvincesList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW C: DAILY PATIENT LIST TAB -->
+    <div id="view-patients" class="hidden bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <i data-lucide="users-round" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+            ทะเบียนรายชื่อผู้ป่วยเฝ้าระวังทางระบาดวิทยา
+          </h3>
+          <p id="tableFilterSubtitle" class="text-xs text-slate-500 dark:text-slate-400">
+            แสดงข้อมูลผู้ป่วยทั้งหมดที่ตรงตามตัวกรอง สามารถค้นหา ปรับสถานะ หรือลบรายการได้
+          </p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="relative w-full sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="patientSearchInput" oninput="renderPatientTable()" placeholder="ค้นหารหัส, ชื่อ, จังหวัด..." class="w-full pl-9 pr-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <button id="clearDateFilterBtn" onclick="clearSpecificDateFilter()" class="hidden px-3 py-2 rounded-xl text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 whitespace-nowrap cursor-pointer">
+            ล้างตัวกรองวันที่
+          </button>
+        </div>
+      </div>
+
+      <!-- Responsive Table -->
+      <div class="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 dark:bg-slate-900/90 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+              <th class="py-3 px-3.5 font-semibold">รหัสผู้ป่วย</th>
+              <th class="py-3 px-3.5 font-semibold">ชื่อ-นามสกุล (ปกปิดบางส่วน)</th>
+              <th class="py-3 px-3.5 font-semibold">โรคที่เฝ้าระวัง</th>
+              <th class="py-3 px-3.5 font-semibold">จังหวัด / ภูมิภาค</th>
+              <th class="py-3 px-3.5 font-semibold">วันที่พบเชื้อ</th>
+              <th class="py-3 px-3.5 font-semibold">สถานะผู้ป่วย</th>
+              <th class="py-3 px-3.5 font-semibold text-right">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="patientTableBody" class="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <!-- Rows injected via JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination Controls -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div id="paginationInfo">แสดง 1 - 15 จาก 320 รายการ</div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="changePage(-1)" id="prevPageBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer">ก่อนหน้า</button>
+          <span id="pageIndicator" class="px-2 font-medium text-slate-700 dark:text-slate-200">หน้า 1</span>
+          <button onclick="changePage(1)" id="nextPageBtn" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer">ถัดไป</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Add New Patient Modal -->
+  <div id="addPatientModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-darkcard border border-slate-200 dark:border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="user-plus" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
+          บันทึกข้อมูลผู้ป่วยเฝ้าระวังรายใหม่
+        </h3>
+        <button onclick="closeModal('addPatientModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="addPatientForm" onsubmit="handleAddPatient(event)" class="space-y-3.5 text-xs sm:text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">รหัสผู้ป่วย (HN/Case ID)</label>
+            <input type="text" id="newCaseId" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">ชื่อ-นามสกุล (หรือตัวย่อ)</label>
+            <input type="text" id="newPatientName" required placeholder="เช่น นายสมชาย ใจดี" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">โรคที่เฝ้าระวัง</label>
+            <select id="newDisease" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="COVID-19">โควิด-19 (COVID-19)</option>
+              <option value="Dengue">ไข้เลือดออก (Dengue)</option>
+              <option value="Influenza">ไข้หวัดใหญ่ (Influenza)</option>
+              <option value="HFMD">โรคมือเท้าปาก (HFMD)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">จังหวัดที่พบเชื้อ (77 จังหวัด)</label>
+            <select id="newProvince" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <!-- Populated via JS -->
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">สถานะผู้ป่วย</label>
+            <select id="newStatus" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="กำลังรักษา">กำลังรักษา</option>
+              <option value="หายแล้ว">หายแล้ว</option>
+              <option value="เสียชีวิต">เสียชีวิต</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-700 dark:text-slate-300 mb-1">วันที่ยืนยันผล / พบเชื้อ</label>
+            <input type="date" id="newDate" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+          <button type="button" onclick="closeModal('addPatientModal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
+            ยกเลิก
+          </button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm cursor-pointer">
+            บันทึกข้อมูลเข้าสู่ระบบ
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. User Guide Modal -->
+  <div id="guideModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-darkcard border border-slate-200 dark:border-slate-700 rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i data-lucide="book-open" class="w-5 h-5 text-sky-600"></i>
+          คู่มือการใช้งานระบบเฝ้าระวังทางระบาดวิทยา
+        </h3>
+        <button onclick="closeModal('guideModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-h-[65vh] overflow-y-auto pr-1">
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">1. การกรองข้อมูลและแผนที่ 77 จังหวัด</h4>
+          <p>เลือกกรองตาม <strong>โรคที่เฝ้าระวัง, จังหวัด/ภูมิภาค, สถานะผู้ป่วย และช่วงเวลา</strong> หรือคลิกที่จุดวงกลมบนแผนที่ประเทศไทยเพื่อดูสถิติและกรองข้อมูลเฉพาะจังหวัดนั้นได้ทันที</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">2. การนำเข้าไฟล์ Excel / CSV (confirmed-cases.xlsx)</h4>
+          <p>กดปุ่มสีเขียว <strong>"นำเข้าไฟล์ confirmed-cases.xlsx"</strong> รองรับคอลัมน์ภาษาไทยหรืออังกฤษ เช่น <code class="px-1 py-0.5 bg-slate-200 dark:bg-slate-800 rounded">id, name, disease, province, status, date</code> ระบบจะอัปเดตตัวเลขและแผนที่ให้อัตโนมัติ</p>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800">
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">3. การบันทึกและจัดการรายชื่อผู้ป่วย</h4>
+          <p>คลิกปุ่ม <strong>"+ บันทึกผู้ป่วยใหม่"</strong> เพื่อเพิ่มเคสใหม่ หรือไปที่แท็บ <strong>"รายชื่อคนไข้รายวัน"</strong> เพื่อเปลี่ยนสถานะการรักษา (กำลังรักษา → หายแล้ว) หรือส่งออกรายงานเป็นไฟล์ CSV</p>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2">
+        <button onclick="closeModal('guideModal')" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-medium cursor-pointer">
+          เข้าใจแล้ว
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Changelog Modal -->
+  <div id="changelogModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-darkcard border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <span>🚀</span> บันทึกการอัปเดตเวอร์ชัน (v3.1.0)
+        </h3>
+        <button onclick="closeModal('changelogModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <ul class="space-y-2.5 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+        <li class="flex items-start gap-2">
+          <span class="text-emerald-500 font-bold">✓</span>
+          <span><strong>แผนที่ 77 จังหวัดครบสมบูรณ์:</strong> รองรับการคลิกจุดพิกัดและปุ่มกรองแยกตาม 5 ภูมิภาคหลัก</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-emerald-500 font-bold">✓</span>
+          <span><strong>Dual Theme UI:</strong> สลับระหว่างโหมดสว่าง (Light Mode) และโหมดมืด (Dark Mode) ได้ทันที</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-emerald-500 font-bold">✓</span>
+          <span><strong>Interactive Trend Chart:</strong> คลิกจุดบนกราฟรายวันเพื่อกระโดดไปยังรายชื่อคนไข้ของวันนั้น</span>
+        </li>
+        <li class="flex items-start gap-2">
+          <span class="text-emerald-500 font-bold">✓</span>
+          <span><strong>Excel & CSV Engine:</strong> รองรับการนำเข้าไฟล์ .xlsx และส่งออกรายงาน CSV ภาษาไทย (UTF-8 BOM)</span>
+        </li>
+      </ul>
+      <div class="flex justify-end pt-2">
+        <button onclick="closeModal('changelogModal')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium cursor-pointer">
+          ปิดหน้าต่าง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. MASTER DATA: ALL 77 PROVINCES OF THAILAND (Coordinates, Region, Pop)
+    // -------------------------------------------------------------------------
+    const THAILAND_PROVINCES = [
+      // ภาคเหนือ (9 จังหวัด)
+      { name: 'เชียงใหม่', region: 'ภาคเหนือ', lat: 18.7883, lng: 98.9853, pop: 1792474 },
+      { name: 'เชียงราย', region: 'ภาคเหนือ', lat: 19.9105, lng: 99.8406, pop: 1299636 },
+      { name: 'ลำปาง', region: 'ภาคเหนือ', lat: 18.2888, lng: 99.4908, pop: 718790 },
+      { name: 'ลำพูน', region: 'ภาคเหนือ', lat: 18.5745, lng: 99.0087, pop: 399557 },
+      { name: 'แม่ฮ่องสอน', region: 'ภาคเหนือ', lat: 19.3020, lng: 97.9654, pop: 286786 },
+      { name: 'น่าน', region: 'ภาคเหนือ', lat: 18.7756, lng: 100.7730, pop: 474539 },
+      { name: 'พะเยา', region: 'ภาคเหนือ', lat: 19.1665, lng: 99.9019, pop: 461431 },
+      { name: 'แพร่', region: 'ภาคเหนือ', lat: 18.1446, lng: 100.1403, pop: 430669 },
+      { name: 'อุตรดิตถ์', region: 'ภาคเหนือ', lat: 17.6201, lng: 100.0993, pop: 442949 },
+
+      // ภาคอีสาน (20 จังหวัด)
+      { name: 'ขอนแก่น', region: 'ภาคอีสาน', lat: 16.4322, lng: 102.8236, pop: 1784641 },
+      { name: 'นครราชสีมา', region: 'ภาคอีสาน', lat: 14.9799, lng: 102.0978, pop: 2630058 },
+      { name: 'อุบลราชธานี', region: 'ภาคอีสาน', lat: 15.2448, lng: 104.8473, pop: 1869806 },
+      { name: 'อุดรธานี', region: 'ภาคอีสาน', lat: 17.4138, lng: 102.7872, pop: 1563048 },
+      { name: 'ร้อยเอ็ด', region: 'ภาคอีสาน', lat: 16.0538, lng: 103.6520, pop: 1291131 },
+      { name: 'ศรีสะเกษ', region: 'ภาคอีสาน', lat: 15.1186, lng: 104.3220, pop: 1454730 },
+      { name: 'สุรินทร์', region: 'ภาคอีสาน', lat: 14.8829, lng: 103.4937, pop: 1372910 },
+      { name: 'บุรีรัมย์', region: 'ภาคอีสาน', lat: 14.9930, lng: 103.1029, pop: 1576915 },
+      { name: 'มหาสารคาม', region: 'ภาคอีสาน', lat: 16.1851, lng: 103.3026, pop: 944605 },
+      { name: 'กาฬสินธุ์', region: 'ภาคอีสาน', lat: 16.4314, lng: 103.5059, pop: 971235 },
+      { name: 'สกลนคร', region: 'ภาคอีสาน', lat: 17.1546, lng: 104.1348, pop: 1145187 },
+      { name: 'นครพนม', region: 'ภาคอีสาน', lat: 17.3920, lng: 104.7695, pop: 716647 },
+      { name: 'มุกดาหาร', region: 'ภาคอีสาน', lat: 16.5424, lng: 104.7209, pop: 351588 },
+      { name: 'ยโสธร', region: 'ภาคอีสาน', lat: 15.7926, lng: 104.1453, pop: 531599 },
+      { name: 'อำนาจเจริญ', region: 'ภาคอีสาน', lat: 15.8657, lng: 104.6258, pop: 375382 },
+      { name: 'ชัยภูมิ', region: 'ภาคอีสาน', lat: 15.8068, lng: 102.0315, pop: 1118590 },
+      { name: 'เลย', region: 'ภาคอีสาน', lat: 17.4860, lng: 101.7223, pop: 637341 },
+      { name: 'หนองคาย', region: 'ภาคอีสาน', lat: 17.8783, lng: 102.7413, pop: 516843 },
+      { name: 'หนองบัวลำภู', region: 'ภาคอีสาน', lat: 17.2218, lng: 102.4260, pop: 508325 },
+      { name: 'บึงกาฬ', region: 'ภาคอีสาน', lat: 18.3609, lng: 103.6464, pop: 421995 },
+
+      // ภาคกลาง (26 จังหวัด รวมกรุงเทพฯ และปริมณฑล/ตะวันตก)
+      { name: 'กรุงเทพมหานคร', region: 'ภาคกลาง', lat: 13.7563, lng: 100.5018, pop: 5494932 },
+      { name: 'นนทบุรี', region: 'ภาคกลาง', lat: 13.8621, lng: 100.5144, pop: 1308092 },
+      { name: 'ปทุมธานี', region: 'ภาคกลาง', lat: 14.0208, lng: 100.5250, pop: 1219199 },
+      { name: 'สมุทรปราการ', region: 'ภาคกลาง', lat: 13.5991, lng: 100.5998, pop: 1372970 },
+      { name: 'พระนครศรีอยุธยา', region: 'ภาคกลาง', lat: 14.3692, lng: 100.5877, pop: 820412 },
+      { name: 'อ่างทอง', region: 'ภาคกลาง', lat: 14.5896, lng: 100.4550, pop: 272587 },
+      { name: 'ลพบุรี', region: 'ภาคกลาง', lat: 14.7995, lng: 100.6534, pop: 736428 },
+      { name: 'สิงห์บุรี', region: 'ภาคกลาง', lat: 14.8936, lng: 100.3967, pop: 202797 },
+      { name: 'ชัยนาท', region: 'ภาคกลาง', lat: 15.1852, lng: 100.1251, pop: 318308 },
+      { name: 'สระบุรี', region: 'ภาคกลาง', lat: 14.5289, lng: 100.9101, pop: 638582 },
+      { name: 'นครปฐม', region: 'ภาคกลาง', lat: 13.8196, lng: 100.0373, pop: 925758 },
+      { name: 'สมุทรสาคร', region: 'ภาคกลาง', lat: 13.5475, lng: 100.2744, pop: 590634 },
+      { name: 'สมุทรสงคราม', region: 'ภาคกลาง', lat: 13.4098, lng: 100.0023, pop: 189453 },
+      { name: 'สุพรรณบุรี', region: 'ภาคกลาง', lat: 14.4745, lng: 100.1177, pop: 830695 },
+      { name: 'กาญจนบุรี', region: 'ภาคกลาง', lat: 14.0228, lng: 99.5328, pop: 894054 },
+      { name: 'ราชบุรี', region: 'ภาคกลาง', lat: 13.5283, lng: 99.8134, pop: 864705 },
+      { name: 'เพชรบุรี', region: 'ภาคกลาง', lat: 13.1119, lng: 99.9398, pop: 482950 },
+      { name: 'ประจวบคีรีขันธ์', region: 'ภาคกลาง', lat: 11.8124, lng: 99.7973, pop: 554116 },
+      { name: 'นครสวรรค์', region: 'ภาคกลาง', lat: 15.7030, lng: 100.1372, pop: 1028814 },
+      { name: 'อุทัยธานี', region: 'ภาคกลาง', lat: 15.3835, lng: 100.0246, pop: 323860 },
+      { name: 'กำแพงเพชร', region: 'ภาคกลาง', lat: 16.4828, lng: 99.5227, pop: 707655 },
+      { name: 'ตาก', region: 'ภาคกลาง', lat: 16.8840, lng: 99.1258, pop: 684140 },
+      { name: 'สุโขทัย', region: 'ภาคกลาง', lat: 17.0078, lng: 99.8230, pop: 581652 },
+      { name: 'พิษณุโลก', region: 'ภาคกลาง', lat: 16.8211, lng: 100.2659, pop: 844508 },
+      { name: 'พิจิตร', region: 'ภาคกลาง', lat: 16.4429, lng: 100.3488, pop: 525944 },
+      { name: 'เพชรบูรณ์', region: 'ภาคกลาง', lat: 16.4190, lng: 101.1591, pop: 973386 },
+
+      // ภาคตะวันออก (8 จังหวัด)
+      { name: 'ชลบุรี', region: 'ภาคตะวันออก', lat: 13.3611, lng: 100.9847, pop: 1618066 },
+      { name: 'ระยอง', region: 'ภาคตะวันออก', lat: 12.6833, lng: 101.2374, pop: 769717 },
+      { name: 'จันทบุรี', region: 'ภาคตะวันออก', lat: 12.6114, lng: 102.1039, pop: 536144 },
+      { name: 'ตราด', region: 'ภาคตะวันออก', lat: 12.2428, lng: 102.5175, pop: 227808 },
+      { name: 'ฉะเชิงเทรา', region: 'ภาคตะวันออก', lat: 13.6904, lng: 101.0780, pop: 728949 },
+      { name: 'ปราจีนบุรี', region: 'ภาคตะวันออก', lat: 14.0509, lng: 101.3727, pop: 497778 },
+      { name: 'นครนายก', region: 'ภาคตะวันออก', lat: 14.2069, lng: 101.2131, pop: 260406 },
+      { name: 'สระแก้ว', region: 'ภาคตะวันออก', lat: 13.8240, lng: 102.0646, pop: 562816 },
+
+      // ภาคใต้ (14 จังหวัด)
+      { name: 'นครศรีธรรมราช', region: 'ภาคใต้', lat: 8.4304, lng: 99.9631, pop: 1545147 },
+      { name: 'สงขลา', region: 'ภาคใต้', lat: 7.1898, lng: 100.5954, pop: 1431536 },
+      { name: 'สุราษฎร์ธานี', region: 'ภาคใต้', lat: 9.1382, lng: 99.3217, pop: 1076910 },
+      { name: 'ภูเก็ต', region: 'ภาคใต้', lat: 7.8804, lng: 98.3923, pop: 418785 },
+      { name: 'กระบี่', region: 'ภาคใต้', lat: 8.0863, lng: 98.9063, pop: 481557 },
+      { name: 'พังงา', region: 'ภาคใต้', lat: 8.4501, lng: 98.5255, pop: 267442 },
+      { name: 'ระนอง', region: 'ภาคใต้', lat: 9.9529, lng: 98.6085, pop: 194226 },
+      { name: 'ชุมพร', region: 'ภาคใต้', lat: 10.4930, lng: 99.1800, pop: 509385 },
+      { name: 'ตรัง', region: 'ภาคใต้', lat: 7.5563, lng: 99.6114, pop: 638206 },
+      { name: 'พัทลุง', region: 'ภาคใต้', lat: 7.6167, lng: 100.0740, pop: 521619 },
+      { name: 'สตูล', region: 'ภาคใต้', lat: 6.6238, lng: 100.0674, pop: 325303 },
+      { name: 'ปัตตานี', region: 'ภาคใต้', lat: 6.8695, lng: 101.2505, pop: 735215 },
+      { name: 'ยะลา', region: 'ภาคใต้', lat: 6.5411, lng: 101.2804, pop: 547561 },
+      { name: 'นราธิวาส', region: 'ภาคใต้', lat: 6.4255, lng: 101.8253, pop: 814121 },
+    ];
+
+    const PROVINCE_MAP = Object.fromEntries(THAILAND_PROVINCES.map(p => [p.name, p]));
+    const TOTAL_THAI_POP = THAILAND_PROVINCES.reduce((sum, p) => sum + p.pop, 0);
+
+    // -------------------------------------------------------------------------
+    // 2. STATE & MOCK DATA GENERATION (320 Realistic Cases)
+    // -------------------------------------------------------------------------
+    let allPatients = [];
+    let filteredPatients = [];
+    let currentTab = 'overview';
+    let trendMode = 'daily';
+    let specificDateFilter = null;
+    let currentPage = 1;
+    const rowsPerPage = 15;
+
+    // Leaflet & Chart instances
+    let mapInstance = null;
+    let markersLayer = null;
+    let trendChartInstance = null;
+    let diseaseChartInstance = null;
+    let regionChartInstance = null;
+
+    function generateInitialMockData() {
+      const diseases = ['COVID-19', 'Dengue', 'Influenza', 'HFMD'];
+      const firstNames = ['สมชาย', 'สมหญิง', 'กิตติ', 'วิภา', 'ณัฐพล', 'ปิยะ', 'สุภาพร', 'ธนากร', 'อรทัย', 'วรัญญา', 'อนุวัฒน์', 'ภาวิณี', 'กมลชนก', 'ธีรภัทร', 'ชลธิชา', 'ศิริพร', 'นันทวัฒน์', 'พิมพ์ชนก'];
+      const lastNames = ['ใจดี', 'รักไทย', 'ศรีสุข', 'มั่งมี', 'เจริญสุข', 'วงศ์สุวรรณ', 'คำดี', 'สว่างวงศ์', 'กล่อมปัญญา', 'แก้วมณี', 'บุญมี', 'ทองดี', 'แสงจันทร์', 'พูลสวัสดิ์'];
+
+      // Weighted provinces so major hubs and regional centers appear naturally
+      const weightedProvinces = [
+        'กรุงเทพมหานคร', 'กรุงเทพมหานคร', 'กรุงเทพมหานคร',
+        'เชียงใหม่', 'เชียงใหม่', 'ขอนแก่น', 'ขอนแก่น', 'นครราชสีมา', 'นครราชสีมา',
+        'ชลบุรี', 'ชลบุรี', 'ภูเก็ต', 'สงขลา', 'ร้อยเอ็ด', 'ศรีสะเกษ', 'อุบลราชธานี',
+        'อุดรธานี', 'นนทบุรี', 'ปทุมธานี', 'สมุทรปราการ', 'ระยอง', 'สุราษฎร์ธานี',
+        'นครศรีธรรมราช', 'เชียงราย', 'พิษณุโลก', 'นครสวรรค์', 'สุรินทร์', 'บุรีรัมย์'
+      ];
+
+      const today = new Date();
+      const records = [];
+
+      // Create 320 cases matching the screenshot baseline (66 active, 236 recovered, 18 deceased)
+      for (let i = 1; i <= 320; i++) {
+        // Pick province (70% weighted, 30% any of 77 provinces)
+        const provName = (i % 3 === 0)
+          ? THAILAND_PROVINCES[(i * 7) % THAILAND_PROVINCES.length].name
+          : weightedProvinces[(i * 11) % weightedProvinces.length];
+
+        const provObj = PROVINCE_MAP[provName];
+        const disease = diseases[(i * 3 + (i % 5)) % diseases.length];
+
+        // Exact status distribution: 66 active, 18 deceased, 236 recovered
+        let status = 'หายแล้ว';
+        if (i <= 66) status = 'กำลังรักษา';
+        else if (i <= 84) status = 'เสียชีวิต';
+
+        // Date within last 85 days (recent cases weighted toward last 30 days)
+        const daysAgo = status === 'กำลังรักษา'
+          ? (i % 14)
+          : Math.floor(((i * 17) % 85));
+
+        const d = new Date(today);
+        d.setDate(today.getDate() - daysAgo);
+        const dateStr = d.toISOString().split('T')[0];
+
+        const fName = firstNames[i % firstNames.length];
+        const lName = lastNames[(i * 3) % lastNames.length];
+        const maskedLast = lName.slice(0, 2) + 'xxx';
+
+        records.push({
+          id: `CASE-${String(i).padStart(4, '0')}`,
+          name: `${fName} ${maskedLast}`,
+          disease: disease,
+          province: provObj.name,
+          region: provObj.region,
+          status: status,
+          date: dateStr
+        });
+      }
+
+      // Sort newest first
+      records.sort((a, b) => b.date.localeCompare(a.date));
+      return records;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. INITIALIZATION & DROPDOWN POPULATION
+    // -------------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      populateProvinceDropdowns();
+
+      // Load saved data from localStorage or generate fresh 320 records
+      const saved = localStorage.getItem('epi_surveillance_data_v3');
+      if (saved) {
+        try {
+          allPatients = JSON.parse(saved);
+        } catch (e) {
+          allPatients = generateInitialMockData();
+        }
+      } else {
+        allPatients = generateInitialMockData();
+      }
+
+      // Set default date in modal to today
+      document.getElementById('newDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('newCaseId').value = `CASE-${String(allPatients.length + 1).padStart(4, '0')}`;
+
+      initMap();
+      applyFilters();
+    });
+
+    function populateProvinceDropdowns() {
+      const filterAreaSelect = document.getElementById('filterArea');
+      const newProvSelect = document.getElementById('newProvince');
+
+      const regions = ['ภาคเหนือ', 'ภาคอีสาน', 'ภาคกลาง', 'ภาคตะวันออก', 'ภาคใต้'];
+      regions.forEach(reg => {
+        const groupFilter = document.createElement('optgroup');
+        groupFilter.label = `${reg}`;
+
+        const groupModal = document.createElement('optgroup');
+        groupModal.label = `${reg}`;
+
+        THAILAND_PROVINCES.filter(p => p.region === reg).forEach(p => {
+          const opt1 = document.createElement('option');
+          opt1.value = p.name;
+          opt1.textContent = `จ.${p.name} (${p.region})`;
+          groupFilter.appendChild(opt1);
+
+          const opt2 = document.createElement('option');
+          opt2.value = p.name;
+          opt2.textContent = `${p.name} (${p.region})`;
+          groupModal.appendChild(opt2);
+        });
+
+        filterAreaSelect.appendChild(groupFilter);
+        newProvSelect.appendChild(groupModal);
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. FILTERING ENGINE
+    // -------------------------------------------------------------------------
+    function applyFilters() {
+      const diseaseVal = document.getElementById('filterDisease').value;
+      const areaVal = document.getElementById('filterArea').value;
+      const statusVal = document.getElementById('filterStatus').value;
+      const daysVal = document.getElementById('filterDays').value;
+
+      const now = new Date();
+      let cutoffStr = null;
+      if (daysVal !== 'ALL') {
+        const cutoff = new Date(now);
+        cutoff.setDate(now.getDate() - parseInt(daysVal, 10));
+        cutoffStr = cutoff.toISOString().split('T')[0];
+      }
+
+      filteredPatients = allPatients.filter(p => {
+        if (diseaseVal !== 'ALL' && p.disease !== diseaseVal) return false;
+        if (statusVal !== 'ALL' && p.status !== statusVal) return false;
+        if (cutoffStr && p.date < cutoffStr) return false;
+        if (specificDateFilter && p.date !== specificDateFilter) return false;
+
+        if (areaVal !== 'ALL') {
+          if (areaVal.startsWith('REGION:')) {
+            const targetRegion = areaVal.replace('REGION:', '');
+            if (p.region !== targetRegion) return false;
+          } else {
+            if (p.province !== areaVal) return false;
+          }
+        }
+        return true;
+      });
+
+      currentPage = 1;
+      updateActiveFilterChips(diseaseVal, areaVal, statusVal, daysVal);
+      updateKPIs(areaVal);
+      updateMapMarkers(areaVal);
+      updateTrendChart();
+      updateAnalyticsCharts();
+      renderPatientTable();
+      updateRegionPillsUI(areaVal);
+
+      document.getElementById('patientCountBadge').textContent = filteredPatients.length;
+    }
+
+    function resetFilters() {
+      document.getElementById('filterDisease').value = 'ALL';
+      document.getElementById('filterArea').value = 'ALL';
+      document.getElementById('filterStatus').value = 'ALL';
+      document.getElementById('filterDays').value = '90';
+      specificDateFilter = null;
+      document.getElementById('clearDateFilterBtn').classList.add('hidden');
+
+      if (mapInstance) {
+        mapInstance.flyTo([13.2, 101.2], 5.6, { duration: 0.7 });
+      }
+      applyFilters();
+      showToast('ล้างตัวกรองทั้งหมดเรียบร้อยแล้ว', 'info');
+    }
+
+    function updateActiveFilterChips(disease, area, status, days) {
+      const container = document.getElementById('activeFilterBadges');
+      const diseaseLabel = disease === 'ALL' ? 'ทุกโรค (4 โรค)' : disease;
+      const areaLabel = area === 'ALL'
+        ? 'ทุกจังหวัด (77 จว.)'
+        : area.startsWith('REGION:')
+          ? area.replace('REGION:', '')
+          : `จ.${area}`;
+      const daysLabel = days === 'ALL' ? 'ทุกช่วงเวลา' : `${days} วันล่าสุด`;
+
+      container.innerHTML = `
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-purple-100 text-purple-700 dark:bg-purple-950/80 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/60">${diseaseLabel}</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-sky-100 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300 border border-sky-200/70 dark:border-sky-800/60">${areaLabel}</span>
+        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">${daysLabel}</span>
+        ${status !== 'ALL' ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300">${status}</span>` : ''}
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. KPI CALCULATIONS & UI UPDATES
+    // -------------------------------------------------------------------------
+    function updateKPIs(areaVal) {
+      const total = filteredPatients.length;
+      const active = filteredPatients.filter(p => p.status === 'กำลังรักษา').length;
+      const recovered = filteredPatients.filter(p => p.status === 'หายแล้ว').length;
+      const deceased = filteredPatients.filter(p => p.status === 'เสียชีวิต').length;
+
+      // Determine target population for Attack Rate
+      let targetPop = TOTAL_THAI_POP;
+      let areaDisplayName = 'ทุกจังหวัด (77 พื้นที่)';
+
+      if (areaVal !== 'ALL') {
+        if (areaVal.startsWith('REGION:')) {
+          const reg = areaVal.replace('REGION:', '');
+          targetPop = THAILAND_PROVINCES.filter(p => p.region === reg).reduce((s, p) => s + p.pop, 0);
+          areaDisplayName = reg;
+        } else if (PROVINCE_MAP[areaVal]) {
+          targetPop = PROVINCE_MAP[areaVal].pop;
+          areaDisplayName = `จ.${areaVal}`;
+        }
+      }
+
+      const attackRate = targetPop > 0 ? ((total / targetPop) * 100000).toFixed(2) : '0.00';
+      const activePct = total > 0 ? ((active / total) * 100).toFixed(1) : '0.0';
+      const cfr = total > 0 ? ((deceased / total) * 100).toFixed(2) : '0.00';
+
+      document.getElementById('kpiTotalCases').textContent = total.toLocaleString();
+      document.getElementById('kpiTotalBar').style.width = `${Math.min(100, Math.max(4, (total / Math.max(1, allPatients.length)) * 100))}%`;
+      document.getElementById('kpiAreaLabel').innerHTML = `<i data-lucide="activity" class="w-3.5 h-3.5"></i><span>พื้นที่: ${areaDisplayName}</span>`;
+
+      document.getElementById('kpiAttackRate').textContent = attackRate;
+      document.getElementById('kpiActiveCases').textContent = active.toLocaleString();
+      document.getElementById('kpiActivePercent').textContent = `${activePct}% ของผู้ป่วยทั้งหมด`;
+
+      document.getElementById('kpiCFR').textContent = `${cfr}%`;
+      document.getElementById('kpiDeceasedCount').textContent = `เสียชีวิตสะสม ${deceased.toLocaleString()} ราย`;
+
+      // Outbreak Threshold Evaluation
+      const statusBadge = document.getElementById('kpiStatusBadge');
+      const statusIconBox = document.getElementById('kpiStatusIconBox');
+      const statusDesc = document.getElementById('kpiStatusDesc');
+
+      if (parseFloat(attackRate) >= 15 || active > 150) {
+        statusBadge.className = 'mt-2 flex items-center gap-2 text-lg sm:text-xl font-bold text-rose-600 dark:text-rose-400 font-display';
+        statusBadge.innerHTML = `<span class="w-3 h-3 rounded-full bg-rose-500 animate-ping"></span><span>ระบาด (Outbreak)</span>`;
+        statusIconBox.className = 'w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shadow-sm';
+        statusDesc.textContent = 'สูงกว่าเกณฑ์เฝ้าระวังระดับสูง';
+      } else if (parseFloat(attackRate) >= 5 || active > 80) {
+        statusBadge.className = 'mt-2 flex items-center gap-2 text-lg sm:text-xl font-bold text-amber-600 dark:text-amber-400 font-display';
+        statusBadge.innerHTML = `<span class="w-3 h-3 rounded-full bg-amber-500"></span><span>เฝ้าระวัง (Alert)</span>`;
+        statusIconBox.className = 'w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm';
+        statusDesc.textContent = 'เริ่มพบการกระจายตัวในพื้นที่';
+      } else {
+        statusBadge.className = 'mt-2 flex items-center gap-2 text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400 font-display';
+        statusBadge.innerHTML = `<span class="w-3 h-3 rounded-full bg-emerald-500"></span><span>ปกติ (Normal)</span>`;
+        statusIconBox.className = 'w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm';
+        statusDesc.textContent = 'ต่ำกว่าเกณฑ์การระบาด';
+      }
+
+      // Bottom Map Summary Text
+      document.getElementById('mapSummaryText').innerHTML = `
+        📍 พื้นที่ที่เลือก: <strong class="text-slate-900 dark:text-white">${areaDisplayName}</strong> — สะสม ${total.toLocaleString()} ราย
+        (<span class="text-amber-600 dark:text-amber-400">กำลังรักษา ${active}</span> |
+        <span class="text-emerald-600 dark:text-emerald-400">หายแล้ว ${recovered}</span> |
+        <span class="text-rose-600 dark:text-rose-400">เสียชีวิต ${deceased}</span>)
+      `;
+
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. INTERACTIVE LEAFLET MAP (77 PROVINCES)
+    // -------------------------------------------------------------------------
+    function initMap() {
+      mapInstance = L.map('thailandMap', {
+        center: [13.2, 101.2],
+        zoom: 5.6,
+        zoomControl: true,
+        attributionControl: false
+      });
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom: 18
+      }).addTo(mapInstance);
+
+      markersLayer = L.layerGroup().addTo(mapInstance);
+    }
+
+    function updateMapMarkers(areaVal) {
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+
+      // Aggregate filteredPatients by province
+      const statsByProv = {};
+      THAILAND_PROVINCES.forEach(p => {
+        statsByProv[p.name] = { total: 0, active: 0, recovered: 0, deceased: 0 };
+      });
+
+      filteredPatients.forEach(pt => {
+        if (statsByProv[pt.province]) {
+          statsByProv[pt.province].total++;
+          if (pt.status === 'กำลังรักษา') statsByProv[pt.province].active++;
+          else if (pt.status === 'หายแล้ว') statsByProv[pt.province].recovered++;
+          else if (pt.status === 'เสียชีวิต') statsByProv[pt.province].deceased++;
+        }
+      });
+
+      THAILAND_PROVINCES.forEach(prov => {
+        const st = statsByProv[prov.name];
+        // Determine color by dominant/critical status
+        let color = '#10b981'; // Emerald (Recovered / No active)
+        if (st.total === 0) {
+          color = '#94a3b8'; // Slate muted if 0 cases in filter
+        } else if (st.deceased > 0 && st.active === 0) {
+          color = '#f43f5e'; // Rose
+        } else if (st.active > 0) {
+          color = '#f59e0b'; // Amber
+        }
+
+        const radius = st.total === 0 ? 5 : Math.min(18, 6 + Math.sqrt(st.total) * 2.2);
+        const isSelected = areaVal === prov.name;
+
+        const marker = L.circleMarker([prov.lat, prov.lng], {
+          radius: isSelected ? radius + 4 : radius,
+          fillColor: color,
+          color: isSelected ? '#0284c7' : '#ffffff',
+          weight: isSelected ? 3 : 1.5,
+          opacity: 1,
+          fillOpacity: st.total === 0 ? 0.35 : 0.85
+        });
+
+        marker.bindTooltip(`
+          <div style="font-family: 'Sarabun', sans-serif; min-width: 140px;">
+            <div style="font-weight: 700; font-size: 13px; margin-bottom: 2px;">จ.${prov.name} (${prov.region})</div>
+            <div style="font-size: 12px;">ผู้ป่วยสะสม: <b>${st.total}</b> ราย</div>
+            <div style="font-size: 11px; color: #d97706;">• กำลังรักษา: ${st.active} ราย</div>
+            <div style="font-size: 11px; color: #059669;">• หายแล้ว: ${st.recovered} ราย</div>
+            <div style="font-size: 11px; color: #e11d48;">• เสียชีวิต: ${st.deceased} ราย</div>
+          </div>
+        `, { direction: 'top' });
+
+        marker.on('click', () => {
+          document.getElementById('filterArea').value = prov.name;
+          mapInstance.flyTo([prov.lat, prov.lng], 8, { duration: 0.7 });
+          applyFilters();
+        });
+
+        markersLayer.addLayer(marker);
+      });
+    }
+
+    function selectRegionOnMap(region) {
+      const areaSelect = document.getElementById('filterArea');
+      if (region === 'ALL') {
+        areaSelect.value = 'ALL';
+        mapInstance.flyTo([13.2, 101.2], 5.6, { duration: 0.7 });
+      } else {
+        areaSelect.value = `REGION:${region}`;
+        const regionCenters = {
+          'ภาคเหนือ': [18.8, 99.5, 7],
+          'ภาคอีสาน': [16.2, 103.3, 7],
+          'ภาคกลาง': [14.5, 100.4, 7],
+          'ภาคตะวันออก': [13.2, 101.6, 7.5],
+          'ภาคใต้': [8.2, 99.6, 6.8]
+        };
+        const [lat, lng, zoom] = regionCenters[region] || [13.2, 101.2, 5.6];
+        mapInstance.flyTo([lat, lng], zoom, { duration: 0.7 });
+      }
+      applyFilters();
+    }
+
+    function updateRegionPillsUI(areaVal) {
+      document.querySelectorAll('.region-pill').forEach(btn => {
+        const reg = btn.getAttribute('data-region');
+        const isActive = (reg === 'ALL' && areaVal === 'ALL') || (`REGION:${reg}` === areaVal);
+        if (isActive) {
+          btn.className = 'region-pill active px-2.5 py-1 rounded-lg text-xs font-medium bg-teal-600 text-white shadow-xs transition cursor-pointer';
+        } else {
+          btn.className = 'region-pill px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition cursor-pointer';
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. CHARTS: DAILY TREND & ANALYTICS CHARTS
+    // -------------------------------------------------------------------------
+    function setTrendMode(mode) {
+      trendMode = mode;
+      const btnDaily = document.getElementById('btnTrendDaily');
+      const btnWeekly = document.getElementById('btnTrendWeekly');
+
+      if (mode === 'daily') {
+        btnDaily.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white shadow-xs transition cursor-pointer';
+        btnWeekly.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 transition cursor-pointer';
+      } else {
+        btnWeekly.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white shadow-xs transition cursor-pointer';
+        btnDaily.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 transition cursor-pointer';
+      }
+      updateTrendChart();
+    }
+
+    function updateTrendChart() {
+      const ctx = document.getElementById('outbreakTrendChart').getContext('2d');
+      const isDark = document.documentElement.classList.contains('dark');
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.2)';
+      const textColor = isDark ? '#94a3b8' : '#64748b';
+
+      // Group patients by date
+      const countByDate = {};
+      filteredPatients.forEach(p => {
+        countByDate[p.date] = (countByDate[p.date] || 0) + 1;
+      });
+
+      const sortedDates = Object.keys(countByDate).sort();
+      let labels = [];
+      let dailyCounts = [];
+      let cumulativeCounts = [];
+
+      if (trendMode === 'daily') {
+        // Show up to last 30 active dates for clean readability
+        const sliceDates = sortedDates.slice(-30);
+        let running = 0;
+        sliceDates.forEach(d => {
+          labels.push(d);
+          const c = countByDate[d];
+          dailyCounts.push(c);
+          running += c;
+          cumulativeCounts.push(running);
+        });
+      } else {
+        // Group by Week (YYYY-Wxx)
+        const weekMap = {};
+        sortedDates.forEach(d => {
+          const dt = new Date(d);
+          const startOfYear = new Date(dt.getFullYear(), 0, 1);
+          const weekNum = Math.ceil((((dt - startOfYear) / 86400000) + startOfYear.getDay() + 1) / 7);
+          const key = `สัปดาห์ที่ ${weekNum}`;
+          weekMap[key] = (weekMap[key] || 0) + countByDate[d];
+        });
+        let running = 0;
+        Object.entries(weekMap).forEach(([wk, cnt]) => {
+          labels.push(wk);
+          dailyCounts.push(cnt);
+          running += cnt;
+          cumulativeCounts.push(running);
+        });
+      }
+
+      if (trendChartInstance) trendChartInstance.destroy();
+
+      trendChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              type: 'line',
+              label: 'ยอดสะสมช่วงแสดงผล',
+              data: cumulativeCounts,
+              borderColor: '#14b8a6',
+              backgroundColor: 'rgba(20, 184, 166, 0.12)',
+              borderWidth: 2.5,
+              tension: 0.35,
+              fill: true,
+              yAxisID: 'y1',
+              pointRadius: 3
+            },
+            {
+              type: 'bar',
+              label: trendMode === 'daily' ? 'ผู้ป่วยรายวัน' : 'ผู้ป่วยรายสัปดาห์',
+              data: dailyCounts,
+              backgroundColor: 'rgba(56, 189, 248, 0.75)',
+              hoverBackgroundColor: '#0284c7',
+              borderRadius: 6,
+              yAxisID: 'y'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          onClick: (evt, elements) => {
+            if (elements.length > 0 && trendMode === 'daily') {
+              const idx = elements[0].index;
+              const clickedDate = labels[idx];
+              specificDateFilter = clickedDate;
+              document.getElementById('clearDateFilterBtn').classList.remove('hidden');
+              switchTab('patients');
+              applyFilters();
+              showToast(`กรองรายชื่อผู้ป่วยวันที่ ${clickedDate}`, 'info');
+            }
+          },
+          plugins: {
+            legend: {
+              labels: { color: textColor, font: { family: 'Sarabun', size: 12 } }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: textColor, maxRotation: 45, font: { size: 10 } },
+              grid: { display: false }
+            },
+            y: {
+              position: 'left',
+              beginAtZero: true,
+              ticks: { color: textColor, precision: 0 },
+              grid: { color: gridColor }
+            },
+            y1: {
+              position: 'right',
+              beginAtZero: true,
+              ticks: { color: '#14b8a6', precision: 0 },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+
+      // Update Mini Disease Summary cards under Trend Chart
+      const diseaseMeta = [
+        { key: 'COVID-19', label: 'โควิด-19', color: 'text-sky-600 dark:text-sky-400' },
+        { key: 'Dengue', label: 'ไข้เลือดออก', color: 'text-rose-600 dark:text-rose-400' },
+        { key: 'Influenza', label: 'ไข้หวัดใหญ่', color: 'text-amber-600 dark:text-amber-400' },
+        { key: 'HFMD', label: 'มือเท้าปาก', color: 'text-purple-600 dark:text-purple-400' }
+      ];
+      document.getElementById('diseaseMiniSummary').innerHTML = diseaseMeta.map(d => {
+        const cnt = filteredPatients.filter(p => p.disease === d.key).length;
+        return `
+          <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 text-center">
+            <div class="text-slate-500 dark:text-slate-400 text-[11px]">${d.label}</div>
+            <div class="font-bold text-sm sm:text-base ${d.color}">${cnt.toLocaleString()}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateAnalyticsCharts() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#cbd5e1' : '#475569';
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(148, 163, 184, 0.2)';
+
+      // 1. Disease Doughnut/Bar Chart
+      const diseaseCtx = document.getElementById('diseaseBarChart').getContext('2d');
+      const dKeys = ['COVID-19', 'Dengue', 'Influenza', 'HFMD'];
+      const dLabels = ['โควิด-19 (COVID-19)', 'ไข้เลือดออก (Dengue)', 'ไข้หวัดใหญ่ (Influenza)', 'โรคมือเท้าปาก (HFMD)'];
+      const dData = dKeys.map(k => filteredPatients.filter(p => p.disease === k).length);
+
+      if (diseaseChartInstance) diseaseChartInstance.destroy();
+      diseaseChartInstance = new Chart(diseaseCtx, {
+        type: 'doughnut',
+        data: {
+          labels: dLabels,
+          datasets: [{
+            data: dData,
+            backgroundColor: ['#0ea5e9', '#f43f5e', '#f59e0b', '#8b5cf6'],
+            borderWidth: 2,
+            borderColor: isDark ? '#111827' : '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: textColor, font: { family: 'Sarabun', size: 12 } } }
+          }
+        }
+      });
+
+      // 2. Region Stacked Bar Chart
+      const regCtx = document.getElementById('regionStackedChart').getContext('2d');
+      const regions = ['ภาคเหนือ', 'ภาคอีสาน', 'ภาคกลาง', 'ภาคตะวันออก', 'ภาคใต้'];
+      const activeByReg = regions.map(r => filteredPatients.filter(p => p.region === r && p.status === 'กำลังรักษา').length);
+      const recByReg = regions.map(r => filteredPatients.filter(p => p.region === r && p.status === 'หายแล้ว').length);
+      const decByReg = regions.map(r => filteredPatients.filter(p => p.region === r && p.status === 'เสียชีวิต').length);
+
+      if (regionChartInstance) regionChartInstance.destroy();
+      regionChartInstance = new Chart(regCtx, {
+        type: 'bar',
+        data: {
+          labels: regions,
+          datasets: [
+            { label: 'กำลังรักษา', data: activeByReg, backgroundColor: '#f59e0b', borderRadius: 4 },
+            { label: 'หายแล้ว', data: recByReg, backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'เสียชีวิต', data: decByReg, backgroundColor: '#f43f5e', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: textColor, font: { family: 'Sarabun' } } } },
+          scales: {
+            x: { stacked: true, ticks: { color: textColor }, grid: { display: false } },
+            y: { stacked: true, ticks: { color: textColor, precision: 0 }, grid: { color: gridColor } }
+          }
+        }
+      });
+
+      // 3. Top 10 Provinces
+      const provCounts = {};
+      filteredPatients.forEach(p => {
+        provCounts[p.province] = (provCounts[p.province] || 0) + 1;
+      });
+      const sortedProvs = Object.entries(provCounts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+      document.getElementById('topProvincesList').innerHTML = sortedProvs.map(([prov, cnt], idx) => `
+        <div onclick="document.getElementById('filterArea').value='${prov}'; switchTab('overview'); applyFilters();" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 hover:border-teal-500 transition cursor-pointer flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="w-6 h-6 rounded-lg bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+            <div>
+              <div class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">จ.${prov}</div>
+              <div class="text-[11px] text-slate-400">${PROVINCE_MAP[prov]?.region || ''}</div>
+            </div>
+          </div>
+          <span class="text-sm font-bold text-sky-600 dark:text-teal-400">${cnt} ราย</span>
+        </div>
+      `).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. PATIENT TABLE & CRUD ACTIONS
+    // -------------------------------------------------------------------------
+    function renderPatientTable() {
+      const searchQ = document.getElementById('patientSearchInput').value.trim().toLowerCase();
+      const searched = filteredPatients.filter(p =>
+        p.id.toLowerCase().includes(searchQ) ||
+        p.name.toLowerCase().includes(searchQ) ||
+        p.province.toLowerCase().includes(searchQ) ||
+        p.disease.toLowerCase().includes(searchQ)
+      );
+
+      const totalRows = searched.length;
+      const totalPages = Math.max(1, Math.ceil(totalRows / rowsPerPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = (currentPage - 1) * rowsPerPage;
+      const pageItems = searched.slice(startIdx, startIdx + rowsPerPage);
+
+      const tbody = document.getElementById('patientTableBody');
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 text-center text-slate-400">ไม่พบข้อมูลผู้ป่วยตามเงื่อนไขที่เลือก</td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = pageItems.map(p => {
+          let badgeClass = 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300';
+          if (p.status === 'กำลังรักษา') badgeClass = 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300';
+          else if (p.status === 'เสียชีวิต') badgeClass = 'bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300';
+
+          return `
+            <tr class="hover:bg-slate-50/90 dark:hover:bg-slate-800/40 transition">
+              <td class="py-2.5 px-3.5 font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">${p.id}</td>
+              <td class="py-2.5 px-3.5 font-medium text-slate-900 dark:text-white">${p.name}</td>
+              <td class="py-2.5 px-3.5">
+                <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">${p.disease}</span>
+              </td>
+              <td class="py-2.5 px-3.5 text-slate-600 dark:text-slate-300">จ.${p.province} <span class="text-xs text-slate-400">(${p.region})</span></td>
+              <td class="py-2.5 px-3.5 text-slate-600 dark:text-slate-300">${p.date}</td>
+              <td class="py-2.5 px-3.5">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeClass}">${p.status}</span>
+              </td>
+              <td class="py-2.5 px-3.5 text-right space-x-1">
+                <button onclick="cyclePatientStatus('${p.id}')" title="สลับสถานะการรักษา" class="px-2 py-1 rounded-lg text-xs bg-slate-100 hover:bg-teal-100 text-slate-700 hover:text-teal-800 dark:bg-slate-800 dark:hover:bg-teal-900/60 dark:text-slate-300 transition cursor-pointer">
+                  เปลี่ยนสถานะ
+                </button>
+                <button onclick="deletePatient('${p.id}')" title="ลบรายการ" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition cursor-pointer">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      document.getElementById('paginationInfo').textContent = totalRows === 0
+        ? 'แสดง 0 รายการ'
+        : `แสดง ${startIdx + 1} - ${Math.min(startIdx + rowsPerPage, totalRows)} จาก ${totalRows} รายการ`;
+      document.getElementById('pageIndicator').textContent = `หน้า ${currentPage} / ${totalPages}`;
+      document.getElementById('prevPageBtn').disabled = currentPage <= 1;
+      document.getElementById('nextPageBtn').disabled = currentPage >= totalPages;
+
+      lucide.createIcons();
+    }
+
+    function changePage(delta) {
+      currentPage += delta;
+      renderPatientTable();
+    }
+
+    function clearSpecificDateFilter() {
+      specificDateFilter = null;
+      document.getElementById('clearDateFilterBtn').classList.add('hidden');
+      applyFilters();
+    }
+
+    function handleAddPatient(e) {
+      e.preventDefault();
+      const id = document.getElementById('newCaseId').value.trim();
+      const name = document.getElementById('newPatientName').value.trim();
+      const disease = document.getElementById('newDisease').value;
+      const province = document.getElementById('newProvince').value;
+      const status = document.getElementById('newStatus').value;
+      const date = document.getElementById('newDate').value;
+
+      const provObj = PROVINCE_MAP[province] || { region: 'ภาคกลาง' };
+
+      allPatients.unshift({
+        id,
+        name,
+        disease,
+        province,
+        region: provObj.region,
+        status,
+        date
+      });
+
+      saveDataToStorage();
+      closeModal('addPatientModal');
+      document.getElementById('addPatientForm').reset();
+      document.getElementById('newDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('newCaseId').value = `CASE-${String(allPatients.length + 1).padStart(4, '0')}`;
+
+      applyFilters();
+      showToast(`บันทึกผู้ป่วย ${id} (${province}) สำเร็จ`, 'success');
+    }
+
+    function cyclePatientStatus(id) {
+      const order = ['กำลังรักษา', 'หายแล้ว', 'เสียชีวิต'];
+      const pt = allPatients.find(p => p.id === id);
+      if (pt) {
+        const nextIdx = (order.indexOf(pt.status) + 1) % order.length;
+        pt.status = order[nextIdx];
+        saveDataToStorage();
+        applyFilters();
+        showToast(`อัปเดตสถานะ ${id} เป็น "${pt.status}"`, 'info');
+      }
+    }
+
+    function deletePatient(id) {
+      allPatients = allPatients.filter(p => p.id !== id);
+      saveDataToStorage();
+      applyFilters();
+      showToast(`ลบข้อมูลรหัส ${id} เรียบร้อยแล้ว`, 'info');
+    }
+
+    function saveDataToStorage() {
+      try {
+        localStorage.setItem('epi_surveillance_data_v3', JSON.stringify(allPatients));
+      } catch (e) { /* Ignore quota errors */ }
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. EXCEL IMPORT & CSV EXPORT
+    // -------------------------------------------------------------------------
+    document.getElementById('excelFileInput').addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const jsonRows = XLSX.utils.sheet_to_json(firstSheet);
+
+          if (!jsonRows || jsonRows.length === 0) {
+            showToast('ไม่พบข้อมูลในไฟล์ที่อัปโหลด', 'error');
+            return;
+          }
+
+          const imported = jsonRows.map((row, idx) => {
+            const provRaw = (row.province || row['จังหวัด'] || 'กรุงเทพมหานคร').toString().replace(/^จ\./, '').trim();
+            const provObj = PROVINCE_MAP[provRaw] || PROVINCE_MAP['กรุงเทพมหานคร'];
+            return {
+              id: (row.id || row['รหัสผู้ป่วย'] || `IMP-${String(idx + 1).padStart(4, '0')}`).toString(),
+              name: (row.name || row['ชื่อ-นามสกุล'] || row['ชื่อ'] || `ผู้ป่วยนำเข้า #${idx + 1}`).toString(),
+              disease: (row.disease || row['โรค'] || 'COVID-19').toString(),
+              province: provObj.name,
+              region: provObj.region,
+              status: (row.status || row['สถานะ'] || 'กำลังรักษา').toString(),
+              date: (row.date || row['วันที่'] || new Date().toISOString().split('T')[0]).toString().slice(0, 10)
+            };
+          });
+
+          allPatients = [...imported, ...allPatients];
+          saveDataToStorage();
+          applyFilters();
+          showToast(`นำเข้าข้อมูลสำเร็จ ${imported.length} รายการจากไฟล์ ${file.name}`, 'success');
+        } catch (err) {
+          showToast('เกิดข้อผิดพลาดในการอ่านไฟล์ Excel/CSV', 'error');
+        }
+        e.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function exportToCSV() {
+      const headers = ['รหัสผู้ป่วย', 'ชื่อ-นามสกุล', 'โรคที่เฝ้าระวัง', 'จังหวัด', 'ภูมิภาค', 'สถานะผู้ป่วย', 'วันที่พบเชื้อ'];
+      const rows = filteredPatients.map(p => [
+        p.id, p.name, p.disease, p.province, p.region, p.status, p.date
+      ]);
+
+      const csvContent = '\uFEFF' + [headers, ...rows]
+        .map(e => e.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `surveillance-report-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      showToast(`ส่งออกข้อมูล ${filteredPatients.length} รายการเป็นไฟล์ CSV สำเร็จ`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. TABS, THEME TOGGLE, MODALS & TOAST HELPERS
+    // -------------------------------------------------------------------------
+    function switchTab(tabName) {
+      currentTab = tabName;
+
+      // Update Tab Buttons UI
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.className = 'nav-tab inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70';
+      });
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      if (activeBtn) {
+        activeBtn.className = 'nav-tab active inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition cursor-pointer bg-sky-50 text-sky-700 dark:bg-teal-950/80 dark:text-teal-300 border border-sky-200/80 dark:border-teal-800/70';
+      }
+
+      const overviewGrid = document.getElementById('view-overview-grid');
+      const mapCard = document.getElementById('mapCardWrapper');
+      const trendCard = document.getElementById('trendCardWrapper');
+      const chartsView = document.getElementById('view-charts');
+      const patientsView = document.getElementById('view-patients');
+
+      overviewGrid.classList.add('hidden');
+      chartsView.classList.add('hidden');
+      patientsView.classList.add('hidden');
+
+      if (tabName === 'overview') {
+        overviewGrid.classList.remove('hidden');
+        mapCard.className = 'lg:col-span-7 bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3.5';
+        trendCard.classList.remove('hidden');
+        setTimeout(() => mapInstance && mapInstance.invalidateSize(), 150);
+      } else if (tabName === 'map') {
+        overviewGrid.classList.remove('hidden');
+        mapCard.className = 'lg:col-span-12 bg-white dark:bg-darkcard border border-slate-200/80 dark:border-darkborder rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between space-y-3.5';
+        trendCard.classList.add('hidden');
+        setTimeout(() => mapInstance && mapInstance.invalidateSize(), 150);
+      } else if (tabName === 'charts') {
+        chartsView.classList.remove('hidden');
+        updateAnalyticsCharts();
+      } else if (tabName === 'patients') {
+        patientsView.classList.remove('hidden');
+        renderPatientTable();
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      const icon = document.getElementById('themeIcon');
+      const text = document.getElementById('themeText');
+
+      if (isDark) {
+        icon.setAttribute('data-lucide', 'sun');
+        text.textContent = 'โหมดสว่าง';
+      } else {
+        icon.setAttribute('data-lucide', 'moon');
+        text.textContent = 'โหมดมืด';
+      }
+      lucide.createIcons();
+      updateTrendChart();
+      updateAnalyticsCharts();
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const bgColors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 dark:bg-slate-700 text-white'
+      };
+      toast.className = `${bgColors[type] || bgColors.info} px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+  </script>
+</body>
+</html>
